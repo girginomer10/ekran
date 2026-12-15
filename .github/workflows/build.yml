@@ -1,0 +1,36 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Ekran.app
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select --switch "$xcode"; fi
+          xcodebuild -version
+          swift --version
+
+      - name: Build every module
+        run: swift build -c release
+
+      - name: Assemble the app bundle (ad hoc signature)
+        run: SIGN_IDENTITY=- scripts/build-app.sh
+
+      - name: Check the bundle
+        run: |
+          plutil -lint build/Ekran.app/Contents/Info.plist
+          codesign --verify --deep --strict build/Ekran.app
