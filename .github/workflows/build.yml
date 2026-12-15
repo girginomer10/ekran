@@ -24,13 +24,14 @@ jobs:
           xcodebuild -version
           swift --version
 
-      - name: Build every module
-        run: swift build -c release
+      - name: Build every module (Apple silicon and Intel)
+        run: swift build -c release --arch arm64 --arch x86_64
 
-      - name: Assemble the app bundle (ad hoc signature)
-        run: SIGN_IDENTITY=- scripts/build-app.sh
+      - name: Assemble the app bundle (universal, ad hoc signature)
+        run: UNIVERSAL=1 SIGN_IDENTITY=- scripts/build-app.sh
 
       - name: Check the bundle
         run: |
           plutil -lint build/Ekran.app/Contents/Info.plist
           codesign --verify --deep --strict build/Ekran.app
+          lipo -archs build/Ekran.app/Contents/MacOS/Ekran

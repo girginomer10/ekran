@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and draft the release
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -n 1)"
+          if [ -n "$xcode" ]; then sudo xcode-select --switch "$xcode"; fi
+          xcodebuild -version
+
+      - name: Check that the tag matches the app version
+        run: |
+          version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match CFBundleShortVersionString $version in Resources/Info.plist"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build and package (universal, ad hoc signature)
+        run: scripts/package-release.sh
+
+      - name: Check the package
+        run: |
+          check="$RUNNER_TEMP/check"
+          rm -rf "$check" && mkdir -p "$check"
+          ditto -x -k "dist/Ekran-$VERSION.zip" "$check"
+          app="$check/Ekran.app"
+          archs="$(lipo -archs "$app/Contents/MacOS/Ekran")"
+          for arch in arm64 x86_64; do
+            case " $archs " in *" $arch "*) ;; *) echo "::error::The app is missing $arch"; exit 1 ;; esac
+          done
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Ekran" version
+          if arch -x86_64 /usr/bin/true 2>/dev/null; then
+            arch -x86_64 "$app/Contents/MacOS/Ekran" version
+          else
+            echo "Rosetta is not installed on this runner; skipped running the Intel slice"
+          fi
+
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          sed "s/{{VERSION}}/$VERSION/g" .github/release-notes.md > "$notes"
+          printf '\n**SHA-256** of `Ekran-%s.zip`: `%s`\n' "$VERSION" "$(cut -d ' ' -f 1 "dist/Ekran-$VERSION.zip.sha256")" >> "$notes"
+          gh release create "$GITHUB_REF_NAME" "dist/Ekran-$VERSION.zip" "dist/Ekran-$VERSION.zip.sha256" \
+            --draft --title "Ekran $VERSION" --notes-file "$notes"

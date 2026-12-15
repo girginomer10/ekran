@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/girginomer10/ekran/releases/latest"><img src="https://img.shields.io/github/v/release/girginomer10/ekran?label=download&color=2ea043" alt="Download the latest release"></a>
   <a href="https://github.com/girginomer10/ekran/actions/workflows/build.yml"><img src="https://github.com/girginomer10/ekran/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-111111?logo=apple&logoColor=white" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Swift-F05138?logo=swift&logoColor=white" alt="Written in Swift">
@@ -84,11 +85,21 @@ Ekran lives in the menu bar and gives every display the controls macOS leaves ou
 ## Requirements
 
 - macOS 14 Sonoma or later, on Apple silicon or Intel
-- To build it: Xcode 16.2 or later. Ekran is a Swift package, so there is no Xcode project to open.
+- To build it yourself: Xcode 16.2 or later. Ekran is a Swift package, so there is no Xcode project to open.
 
 ## Install
 
-There are no prebuilt downloads yet. Build Ekran from source:
+### Download
+
+1. Download **Ekran-x.y.z.zip** from the [latest release](https://github.com/girginomer10/ekran/releases/latest) and unzip it.
+2. Move **Ekran.app** to your Applications folder.
+3. Open it. Ekran isn't notarized by Apple, so macOS stops the first launch:
+   - **macOS 15 or later:** open **System Settings › Privacy & Security**, scroll down to the message about Ekran, click **Open Anyway** and confirm.
+   - **macOS 14:** Control-click Ekran in Applications, choose **Open**, then click **Open**.
+
+The download is a universal app for Apple silicon and Intel. It is signed ad hoc rather than with an Apple Developer ID, so after an update macOS may ask again for Accessibility or Screen Recording access. If Ekran's switch is already on but the media keys don't work, remove Ekran from that list in System Settings and add it again.
+
+### Build from source
 
 ```bash
 git clone https://github.com/girginomer10/ekran.git
@@ -98,11 +109,9 @@ ditto build/Ekran.app /Applications/Ekran.app
 open /Applications/Ekran.app
 ```
 
-Ekran has no Dock icon and no main window. Look for its icon in the menu bar. **Settings…** (⌘,) is at the bottom of its menu, and **Settings › General › Launch Ekran at login** starts it with your Mac.
+`scripts/build-app.sh` signs the app with your Apple Development identity if you have one, and ad hoc otherwise. To use another identity, set it explicitly, for example `SIGN_IDENTITY="Developer ID Application: …" scripts/build-app.sh`. A stable signature keeps macOS privacy permissions across rebuilds. `scripts/build-app.sh debug` makes a debug build, and `UNIVERSAL=1 scripts/build-app.sh` builds for both Apple silicon and Intel.
 
-`scripts/build-app.sh` signs the app with your Apple Development identity if you have one, and ad hoc otherwise. To use another identity, set it explicitly, for example `SIGN_IDENTITY="Developer ID Application: …" scripts/build-app.sh`. A stable signature keeps macOS privacy permissions across rebuilds. `scripts/build-app.sh debug` makes a debug build.
-
-**Updating:** quit Ekran (**Quit Ekran** in its menu, or `ekran quit`), then rebuild and replace the app:
+To update a source build, quit Ekran (**Quit Ekran** in its menu, or `ekran quit`), then:
 
 ```bash
 git pull
@@ -111,7 +120,15 @@ rm -rf /Applications/Ekran.app && ditto build/Ekran.app /Applications/Ekran.app
 open /Applications/Ekran.app
 ```
 
-**Uninstalling:** in Ekran, remove any display overrides (**Settings › Advanced**) and turn off **Launch Ekran at login**. Then quit Ekran and delete `/Applications/Ekran.app`. Its settings live in `~/Library/Application Support/Ekran` and in the `app.ekran.Ekran` preferences domain; the command line tool, if you installed it, is `/usr/local/bin/ekran`.
+### First launch
+
+Ekran has no Dock icon and no main window. Look for its icon in the menu bar. **Settings…** (⌘,) is at the bottom of its menu, and **Settings › General › Launch Ekran at login** starts it with your Mac. On the first launch Ekran asks for Accessibility access, which the brightness and volume keys need; everything else asks only when you use it (see [Permissions](#permissions)).
+
+### Updating and uninstalling
+
+To update a downloaded copy, quit Ekran and replace `/Applications/Ekran.app` with the new download.
+
+To uninstall, remove any display overrides in Ekran (**Settings › Advanced**) and turn off **Launch Ekran at login**. Then quit Ekran and delete `/Applications/Ekran.app`. Its settings live in `~/Library/Application Support/Ekran` and in the `app.ekran.Ekran` preferences domain; the command line tool, if you installed it, is `/usr/local/bin/ekran`.
 
 ## Permissions
 
@@ -221,6 +238,7 @@ Issues and pull requests are welcome. A few conventions keep the code base manag
 - Every private API goes through `EkranPrivate`, resolved at runtime and safe to call when it is missing.
 - `swift build` builds every module, and each module also builds on its own (for example `swift build --target EkranDDC`). `scripts/build-app.sh` assembles the app, and the snapshot mode above renders every settings tab for a quick visual check.
 - The app icon is generated by `swift scripts/make-icon.swift Resources/AppIcon.icns`.
+- To publish a release, raise `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`, commit, and push a matching tag, for example `git tag v1.1.0 && git push origin v1.1.0`. The Release workflow builds a universal, ad hoc signed zip with `scripts/package-release.sh` and opens a draft release to check and publish. The script also runs locally and writes to `dist/`.
 
 ## Related projects
 

@@ -2,17 +2,27 @@
 # Builds build/Ekran.app from the Swift package.
 #   scripts/build-app.sh            release build
 #   scripts/build-app.sh debug      debug build
-# Signing: uses $SIGN_IDENTITY if set, otherwise the first "Apple Development" identity in the keychain,
-# otherwise ad-hoc ("-"). A stable identity keeps Screen Recording / Accessibility permissions across rebuilds.
+# Environment:
+#   SIGN_IDENTITY   codesign identity. Default: the first "Apple Development" identity in the keychain, otherwise
+#                   ad hoc ("-"). A stable identity keeps Screen Recording / Accessibility permissions across rebuilds.
+#   UNIVERSAL=1     build for Apple silicon and Intel (arm64 + x86_64) instead of this Mac's architecture only.
+#   APP_PATH        where to put the app (default: build/Ekran.app).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CONFIG="${1:-release}"
-APP="build/Ekran.app"
+APP="${APP_PATH:-build/Ekran.app}"
+ARCH_FLAGS=()
+ARCH_NOTE=""
+if [ "${UNIVERSAL:-0}" = 1 ]; then
+  ARCH_FLAGS=(--arch arm64 --arch x86_64)
+  ARCH_NOTE=" (universal: arm64 + x86_64)"
+fi
 
-echo "▸ swift build -c $CONFIG"
-swift build -c "$CONFIG" --product Ekran
-BIN_DIR="$(swift build -c "$CONFIG" --show-bin-path)"
+echo "▸ swift build -c $CONFIG$ARCH_NOTE"
+# ${ARCH_FLAGS[@]+...} keeps bash 3.2 (macOS's /bin/bash) from failing on an empty array under `set -u`.
+swift build -c "$CONFIG" --product Ekran ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+BIN_DIR="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 echo "▸ assembling $APP"
 rm -rf "$APP"
